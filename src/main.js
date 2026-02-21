@@ -1,60 +1,29 @@
-import { defineHex, Grid, rectangle, Orientation } from 'honeycomb-grid'
+import { tick } from './logic.js'
+import { draw } from './render.js'
 
-// --- Canvas setup ---
-const canvas = document.getElementById('canvas')
-const ctx = canvas.getContext('2d')
+// How long one logic step lasts in milliseconds.
+// The circle moves to a new hex once per tick.
+const TICK_MS = 1000
 
-canvas.width = window.innerWidth
-canvas.height = window.innerHeight
+// Timestamp of the most recent logic tick, used to compute interpolation factor.
+let lastTickTime = performance.now()
 
-// --- Define a Hex tile ---
-// orientation: 'pointy' means pointy-top hexagons (two vertical edges on left/right).
-const HEX_SIZE = 40
+// --- Logic loop ---
+// setInterval fires at a fixed interval, independent of frame rate.
+// Each call advances the game state by one step.
+setInterval(() => {
+  tick()
+  lastTickTime = performance.now()
+}, TICK_MS)
 
-const Hex = defineHex({
-  dimensions: HEX_SIZE,
-  orientation: 'POINTY',
-})
-
-// --- Build a rectangular grid of 10 columns x 8 rows ---
-const grid = new Grid(Hex, rectangle({ width: 10, height: 8 }))
-
-// --- Center the grid on the canvas ---
-// We compute the bounding box of all hex centers, then offset so it sits in the middle.
-let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-grid.forEach(hex => {
-  minX = Math.min(minX, hex.x)
-  minY = Math.min(minY, hex.y)
-  maxX = Math.max(maxX, hex.x)
-  maxY = Math.max(maxY, hex.y)
-})
-
-// Add hex radius so the bounding box covers the full hexagons, not just their centers
-const gridW = maxX - minX + HEX_SIZE * 2
-const gridH = maxY - minY + HEX_SIZE * 2
-
-const offsetX = (canvas.width - gridW) / 2 - minX + HEX_SIZE
-const offsetY = (canvas.height - gridH) / 2 - minY + HEX_SIZE
-
-// --- Drawing ---
-function drawHex(hex) {
-  const corners = hex.corners
-
-  ctx.beginPath()
-  ctx.moveTo(corners[0].x + offsetX, corners[0].y + offsetY)
-  for (let i = 1; i < corners.length; i++) {
-    ctx.lineTo(corners[i].x + offsetX, corners[i].y + offsetY)
-  }
-  ctx.closePath()
-
-  ctx.strokeStyle = '#cccccc'
-  ctx.lineWidth = 1.5
-  ctx.stroke()
+// --- Render loop ---
+// requestAnimationFrame fires ~60 times per second (synced to the display refresh).
+// We never change game state here — only read it and draw.
+function frame(timestamp) {
+  // How far are we between the last tick and the next one? (0.0 → 1.0)
+  const t = Math.min((timestamp - lastTickTime) / TICK_MS, 1)
+  draw(t)
+  requestAnimationFrame(frame)
 }
 
-function render() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height)
-  grid.forEach(drawHex)
-}
-
-render()
+requestAnimationFrame(frame)
