@@ -1,27 +1,20 @@
 import { state } from './state.js'
-import { Den, Xorb } from './entities.js'
 
 // Called once per logic tick.
-// Coordinates interactions between entities — per-entity behaviour lives on the entity itself.
-//
-// Note: logic.js knows about Den and Xorb because it handles their relationship
-// (dens spawn xorbs). render.js does not — it just calls .draw() on each entity.
+// Calls update() on every entity and collects any newly spawned entities.
+// Each entity's update() handles its own behaviour and optionally returns a new entity.
 export function tick() {
   state.tick++
 
   const spawned = []
 
   for (const entity of state.entities) {
-    if (entity instanceof Xorb) {
-      entity.update()
-    } else if (entity instanceof Den) {
-      const xorb = entity.trySpawn()
-      if (xorb) spawned.push(xorb)
-    }
+    const child = entity.update()
+    if (child) spawned.push(child)
   }
 
-  // Add newly spawned xorbs after the loop to avoid mutating the array mid-iteration
-  for (const xorb of spawned) {
-    state.entities.push(xorb)
+  // Add newly spawned entities after the loop to avoid mutating the array mid-iteration
+  for (const child of spawned) {
+    state.entities.push(child)
   }
 }
